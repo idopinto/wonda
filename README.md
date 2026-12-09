@@ -37,52 +37,6 @@ Verifier-only baseline: 193 s. Full tables and ablations are in the [paper](http
 
 ![WONDA evaluation overview](figures/vbs_figure.png)
 
-## Try it in a few lines
-
-No verifier needed, just generate an invariant:
-
-```python
-import yaml
-from transformers import AutoTokenizer, AutoModelForCausalLM
-
-model_id = "idopinto/Wonda-Qwen3-4B-Instruct-2507-V2-gt2-e2"
-tok = AutoTokenizer.from_pretrained(model_id)
-model = AutoModelForCausalLM.from_pretrained(model_id, torch_dtype="auto", device_map="auto")
-
-prompts = yaml.safe_load(open("configs/eval/prompts/wonda.yaml"))
-program = """
-int main() {
-  int n = __VERIFIER_nondet_int();
-  int i = 0, sum = 0;
-  while (i < n) {
-    INVARIANT_MARKER_1();
-    sum += i; i++;
-  }
-  assert(2 * sum == n * (n - 1) || n <= 0);
-}
-"""
-messages = [
-    {"role": "system", "content": prompts["per_marker_system_prompt"]},
-    {"role": "user", "content": prompts["per_marker_user_prompt_template"].format(
-        program=program, target_marker="INVARIANT_MARKER_1")},
-]
-inputs = tok.apply_chat_template(messages, add_generation_prompt=True, return_tensors="pt").to(model.device)
-out = model.generate(inputs, max_new_tokens=256)
-print(tok.decode(out[0][inputs.shape[1]:], skip_special_tokens=True))
-```
-
-## Quick Start (full evaluation)
-
-After [installation](#installation), run a 5-instance smoke test of the fine-tuned model with the verifier in the loop:
-
-```bash
-uv run -m wonda.eval.run_multi_eval multi_run.num_runs=1 dataset.limit=5 \
-  weave.skip_weave=true weave.test_mode=true \
-  models=qwen3_0.6b_nt models.eval_ft_model=true models.ft_model.sft_version="v2.2"
-```
-
-More models (GPT-5.2, base models) and full benchmark runs are in [wonda/eval/README.md](wonda/eval/README.md).
-
 ## Installation
 
 ### Prerequisites
@@ -135,6 +89,52 @@ https://fm-tools.sosy-lab.org/#tool-uautomizer
 
 Build or install [runlim](https://github.com/arminbiere/runlim) and place the `runlim` binary at `tools/runlim/runlim`. It is used to enforce time and memory limits when running the verifier (e.g. for evaluation and dataset building).
 
+
+## Try it in a few lines
+
+After installation (run from the repo root), generate an invariant without the verifier:
+
+```python
+import yaml
+from transformers import AutoTokenizer, AutoModelForCausalLM
+
+model_id = "idopinto/Wonda-Qwen3-4B-Instruct-2507-V2-gt2-e2"
+tok = AutoTokenizer.from_pretrained(model_id)
+model = AutoModelForCausalLM.from_pretrained(model_id, torch_dtype="auto", device_map="auto")
+
+prompts = yaml.safe_load(open("configs/eval/prompts/wonda.yaml"))
+program = """
+int main() {
+  int n = __VERIFIER_nondet_int();
+  int i = 0, sum = 0;
+  while (i < n) {
+    INVARIANT_MARKER_1();
+    sum += i; i++;
+  }
+  assert(2 * sum == n * (n - 1) || n <= 0);
+}
+"""
+messages = [
+    {"role": "system", "content": prompts["per_marker_system_prompt"]},
+    {"role": "user", "content": prompts["per_marker_user_prompt_template"].format(
+        program=program, target_marker="INVARIANT_MARKER_1")},
+]
+inputs = tok.apply_chat_template(messages, add_generation_prompt=True, return_tensors="pt").to(model.device)
+out = model.generate(inputs, max_new_tokens=256)
+print(tok.decode(out[0][inputs.shape[1]:], skip_special_tokens=True))
+```
+
+## Quick Start (full evaluation)
+
+After [installation](#installation), run a 5-instance smoke test of the fine-tuned model with the verifier in the loop:
+
+```bash
+uv run -m wonda.eval.run_multi_eval multi_run.num_runs=1 dataset.limit=5 \
+  weave.skip_weave=true weave.test_mode=true \
+  models=qwen3_0.6b_nt models.eval_ft_model=true models.ft_model.sft_version="v2.2"
+```
+
+More models (GPT-5.2, base models) and full benchmark runs are in [wonda/eval/README.md](wonda/eval/README.md).
 
 ## Reproducing Paper Results
 
